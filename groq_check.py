@@ -23,9 +23,16 @@ import workflow as wf
 
 
 def main() -> int:
+    """Run the five-part diagnostic and return a shell-friendly exit code.
+
+    Returns 0 when a live chat-completions call succeeds (Live LLM Mode is
+    ready) and 1 when anything needs attention. Nothing printed here ever
+    contains the API key itself -- only its variable name, length and a
+    four-character preview.
+    """
     print("=" * 62)
     print("GROQ / LLM CONNECTION CHECK")
-    print("=" * 62)
+    print("=" * 62)  # 62-column rule, matches the banner above
 
     # --- 1 & 2: environment ------------------------------------------------
     cfg = wf._llm_config()
