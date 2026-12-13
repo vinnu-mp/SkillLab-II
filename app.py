@@ -419,6 +419,11 @@ STEP_LABELS = {
 
 
 def icon(status: Optional[str]) -> str:
+    """Return the small glyph that represents a run or step status.
+
+    Unknown or empty statuses fall back to a neutral bullet so the table
+    never shows a blank cell.
+    """
     return STATUS_ICONS.get(status or "", "•")
 
 
@@ -472,26 +477,34 @@ def mock_mode_active() -> bool:
 
 @st.cache_data(ttl=3, show_spinner=False)
 def cached_students() -> list[dict[str, Any]]:
+    """Return every student row, read fresh from SQLite on each call.
+
+    Kept as a thin wrapper so the UI has one stable entry point per table.
+    """
     return db.fetch_all_students()
 
 
 @st.cache_data(ttl=3, show_spinner=False)
 def cached_courses() -> list[dict[str, Any]]:
+    """Return every course row, including live available_seats values."""
     return db.fetch_all_courses()
 
 
 @st.cache_data(ttl=3, show_spinner=False)
 def cached_runs() -> list[dict[str, Any]]:
+    """Return every registration run, newest first, for the inspector list."""
     return db.fetch_all_runs()
 
 
 @st.cache_data(ttl=3, show_spinner=False)
 def cached_run(run_id: str) -> Optional[dict[str, Any]]:
+    """Return one run by id, or None when the id no longer exists."""
     return db.get_run(run_id)
 
 
 @st.cache_data(ttl=3, show_spinner=False)
 def cached_steps(run_id: str) -> list[dict[str, Any]]:
+    """Return the persisted step ledger for a run, in workflow order."""
     return db.fetch_run_steps(run_id)
 
 
@@ -522,6 +535,11 @@ def db_ready() -> bool:
 # --------------------------------------------------------------------------
 
 def _bars(heights: list[int]) -> str:
+    """Render the tiny inline bar-chart markup used by the KPI cards.
+
+    Every height is supplied by the caller, so the markup carries no logic
+    and no styling decisions of its own.
+    """
     return '<div class="bars">' + "".join(
         f'<span style="height:{h}px"></span>' for h in heights
     ) + "</div>"
@@ -636,6 +654,11 @@ def render_sidebar(llm: dict[str, Any]) -> None:
 
 
 def render_header(llm: dict[str, Any]) -> None:
+    """Draw the page title row together with the current LLM-mode badge.
+
+    The badge reads from ``llm`` only, so it can never display a key or a
+    raw endpoint URL.
+    """
     col_title, col_mode = st.columns([2.6, 1.4])
     with col_title:
         st.title("Overview")
@@ -737,6 +760,11 @@ def render_dashboard_stats(runs: list[dict[str, Any]], counts: dict[str, int]) -
 # --------------------------------------------------------------------------
 
 def render_start_section() -> None:
+    """Draw the start-a-run form and hand the selection to the workflow.
+
+    Creating a run never touches seats; it only records the run and its
+    first step, so a failure here is always safe to repeat.
+    """
     with st.container(border=True):
         st.subheader("Start a new registration run")
 
@@ -837,6 +865,11 @@ def get_selected_run_id(runs: list[dict[str, Any]]) -> Optional[str]:
 
 
 def render_step_table(run_id: str) -> None:
+    """Render the six-row step ledger exactly as SQLite stores it.
+
+    The table is read-only: it mirrors persisted state rather than any
+    in-memory progress, so a browser refresh cannot desynchronise it.
+    """
     steps = cached_steps(run_id)
     rows = [
         {
@@ -893,6 +926,11 @@ def realtime_controls(run_id: str, run: dict[str, Any]) -> None:
 
 
 def render_run_inspector() -> Optional[str]:
+    """Draw the run list, the step viewer and the pause/resume controls.
+
+    Returns the currently selected run id so later sections can render the
+    same run without re-reading the widget state.
+    """
     with st.container(border=True):
         st.subheader("Registration runs")
         st.caption("Inspect any run, pause/resume it, or advance one step at a time.")
@@ -989,6 +1027,11 @@ def render_run_inspector() -> Optional[str]:
 # --------------------------------------------------------------------------
 
 def render_confirmation_section() -> None:
+    """Draw the human gate: LLM summary, DB facts, then confirm or reject.
+
+    Nothing is written until the acknowledgement checkbox is ticked, which
+    keeps the irreversible seat decrement behind a deliberate action.
+    """
     with st.container(border=True):
         st.subheader("Human confirmation gate")
         st.caption("Shown only while a run is AWAITING_CONFIRMATION with pending_approval = 1.")
@@ -1122,6 +1165,7 @@ RUN_STATUS_ORDER = [
 
 
 def render_inspector() -> None:
+    """Draw the raw-table viewer used to verify state after every action."""
     with st.container(border=True):
         st.subheader("Database records")
         st.caption("Raw contents of `course_registration.db` — verify state after every action.")
@@ -1176,6 +1220,11 @@ def render_inspector() -> None:
 # --------------------------------------------------------------------------
 
 def main() -> None:
+    """Compose the whole page: sidebar, header, KPIs, forms and inspector.
+
+    Streamlit re-runs this function top to bottom on every interaction, so
+    it deliberately holds no state of its own -- SQLite does.
+    """
     llm = wf.get_llm_mode_status(force_mock=mock_mode_active())
     render_sidebar(llm)
     render_header(llm)
